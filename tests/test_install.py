@@ -13,7 +13,7 @@ INSTALL = ROOT / "scripts" / "install.sh"
 
 
 class InstallerGroupTests(unittest.TestCase):
-    def stage_service(self, serial_group, port_exists=True, override=None):
+    def stage_service(self, serial_group, port_exists=True, override=None, ok=True):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             bindir = tmp / "bin"
@@ -56,6 +56,9 @@ class InstallerGroupTests(unittest.TestCase):
                 ["bash", str(INSTALL), str(port)],
                 env=env, capture_output=True, text=True, check=False,
             )
+            if not ok:
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                return result.stderr
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             unit = tmp / "stage/etc/systemd/system/esp32-airbridge.service"
             return unit.read_text()
@@ -81,6 +84,13 @@ class InstallerGroupTests(unittest.TestCase):
         self.assert_service_group(
             self.stage_service("uucp", port_exists=False), "dialout"
         )
+
+    def test_root_owned_port_is_refused(self):
+        self.assertIn("AIRBRIDGE_SERIAL_GROUP", self.stage_service("root", ok=False))
+
+    def test_odd_group_name_is_refused(self):
+        self.assertIn("invalid serial group",
+                      self.stage_service("dialout", override="a|b", ok=False))
 
 
 if __name__ == "__main__":
