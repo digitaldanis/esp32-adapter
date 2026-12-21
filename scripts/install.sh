@@ -28,6 +28,17 @@ fi
 [ -e "$PORT" ] || [ -n "$DESTDIR" ] || die "$PORT does not exist"
 case "$PORT" in /dev/serial/by-id/*) ;; *) echo "warning: $PORT is not a stable /dev/serial/by-id path" >&2 ;; esac
 
+# Device ownership differs by distribution (e.g. uucp on Arch, dialout on Debian).
+# For offline DESTDIR staging, preserve the previous default unless overridden.
+SERIAL_GROUP=${AIRBRIDGE_SERIAL_GROUP:-}
+if [ -z "$SERIAL_GROUP" ]; then
+    if [ -e "$PORT" ]; then
+        SERIAL_GROUP=$(stat -Lc '%G' -- "$PORT") || die "cannot determine group for $PORT"
+    else
+        SERIAL_GROUP=dialout
+    fi
+fi
+
 SERVICE_USER=${AIRBRIDGE_USER:-${SUDO_USER:-}}
 [ -n "$SERVICE_USER" ] && [ "$SERVICE_USER" != root ] || die "set AIRBRIDGE_USER=<unprivileged user>"
 DEVICE_UNIT=$(systemd-escape --path --suffix=device "$PORT")
@@ -38,7 +49,7 @@ echo "user:  $SERVICE_USER"
 install -d -m 0755 "$LIB" "$(dirname "$UNIT")" "$(dirname "$RULE")" "$(dirname "$MODULES")"
 install -m 0644 "$REPO/host/airbridge.py" "$LIB/airbridge.py"
 # Unit names contain \x2d escapes; keep sed from interpreting them.
-sed -e "s|@PORT@|$PORT|g" -e "s|@USER@|$SERVICE_USER|g" -e "s|@DEVICE_UNIT@|${DEVICE_UNIT//\\/\\\\}|g" \
+sed -e "s|@PORT@|$PORT|g" -e "s|@USER@|$SERVICE_USER|g" -e "s|@SERIAL_GROUP@|$SERIAL_GROUP|g" -e "s|@DEVICE_UNIT@|${DEVICE_UNIT//\\/\\\\}|g" \
     "$REPO/host/esp32-airbridge.service.in" > "$UNIT"
 chmod 0644 "$UNIT"
 
