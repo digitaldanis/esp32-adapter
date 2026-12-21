@@ -38,6 +38,12 @@ if [ -z "$SERIAL_GROUP" ]; then
         SERIAL_GROUP=dialout
     fi
 fi
+# Never hand the service root's group (a tty owned by root:root), and keep the
+# name safe for the unit file.
+case "$SERIAL_GROUP" in
+    root|UNKNOWN) die "$PORT belongs to group $SERIAL_GROUP; set AIRBRIDGE_SERIAL_GROUP=<serial group>" ;;
+esac
+[[ "$SERIAL_GROUP" =~ ^[A-Za-z_][A-Za-z0-9_.-]*$ ]] || die "invalid serial group: $SERIAL_GROUP"
 
 SERVICE_USER=${AIRBRIDGE_USER:-${SUDO_USER:-}}
 [ -n "$SERVICE_USER" ] && [ "$SERVICE_USER" != root ] || die "set AIRBRIDGE_USER=<unprivileged user>"
